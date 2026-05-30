@@ -32,3 +32,60 @@ class BaseClient:
 
     def close(self):
         self.driver.quit()
+
+    def process_with_retries(
+        self,
+        items,
+        processor,
+        max_retries: int = 1
+    ):
+        """
+        Generic retry processor.
+
+        Args:
+            items:
+                Iterable of items to process.
+
+            processor:
+                Function that processes one item.
+                Should:
+                    return result -> success
+                    return None   -> filtered/skipped
+                    raise Exception -> retry
+
+            max_retries:
+                Number of retry attempts.
+
+        Returns:
+            successes
+            filtered_count
+            failed_items
+        """
+
+        remaining_items = list(items)
+
+        successes = []
+        filtered_count = 0
+
+        for attempt in range(max_retries + 1):
+            next_failures = []
+
+            for item in remaining_items:
+                try:
+                    result = processor(item)
+
+                    if result is not None:
+                        successes.append(result)
+                    else:
+                        filtered_count += 1
+
+                except Exception:
+                    next_failures.append(item)
+
+            remaining_items = next_failures
+
+            if not remaining_items:
+                break
+
+        return successes, filtered_count, remaining_items
+        
